@@ -506,7 +506,9 @@ func TestDependsOn(t *testing.T) {
 		{"bare-existing", "first", ""},
 		{"bare-missing", "nope", "unknown step 'nope'"},
 		{"self", "second", "must not reference the step itself"},
-		{"cross-workflow-good", "$workflows.wf.steps.first", ""},
+		// docWith's only workflow is `wf`, so this names the step's OWN workflow. That is a warning,
+		// not an error - checked in TestCrossWorkflowDependsOnNeedsWorkflowDependency.
+		{"cross-workflow-same-workflow", "$workflows.wf.steps.first", ""},
 		{"cross-workflow-bad-wf", "$workflows.ghost.steps.first", "unknown workflow 'ghost'"},
 		{"external-form", "$sourceDescriptions.ext.otherWf.steps.s9", ""},
 		{"bad-expr", "$nonsense.foo", "invalid dependsOn reference"},
@@ -522,6 +524,71 @@ func TestDependsOn(t *testing.T) {
 				t.Errorf("expected %q, got:%s", tc.wantErr, dump(errs))
 			}
 		})
+	}
+}
+
+// A step dependency on another workflow's step is only a gate - it never runs that workflow. The
+// runner records the other workflow's steps only when the enclosing workflow lists it DIRECTLY in its
+// own dependsOn, so without that entry the step fails on every run.
+func TestCrossWorkflowDependsOnNeedsWorkflowDependency(t *testing.T) {
+	doc := func(consumerDeps string) string {
+		return `arazzo: "1.1.0"
+info:
+  title: Test
+  version: "1.0.0"
+sourceDescriptions:
+  - name: api
+    url: ./api.yaml
+    type: openapi
+workflows:
+  - workflowId: provider
+    steps:
+      - stepId: provide
+        operationId: op1
+  - workflowId: middle
+    dependsOn:
+      - provider
+    steps:
+      - stepId: pass
+        operationId: op2
+  - workflowId: consumer
+` + consumerDeps + `    steps:
+      - stepId: consume
+        operationId: op3
+        dependsOn:
+          - "$workflows.provider.steps.provide"
+`
+	}
+	const missing = "is not in workflow 'consumer''s dependsOn"
+
+	// Listed directly -> fine.
+	if errs := diagnose(t, doc("    dependsOn:\n      - provider\n")); has(errs, "warning", missing) {
+		t.Errorf("provider is a workflow dependency, so the step dependency can be met, got:%s", dump(errs))
+	}
+
+	// Not listed at all -> a warning on the step, naming the fix. A warning, not an error: the spec
+	// does not require the listing itself.
+	errs := diagnose(t, doc(""))
+	if !has(errs, "warning", missing) {
+		t.Errorf("expected a warning for the missing workflow dependency, got:%s", dump(errs))
+	}
+	if !has(errs, "warning", "Add 'provider' to the dependsOn of workflow 'consumer'") {
+		t.Errorf("the warning should say how to fix it, got:%s", dump(errs))
+	}
+	if has(errs, "error", missing) {
+		t.Errorf("this must be a warning, not an error, got:%s", dump(errs))
+	}
+
+	// Only reachable through another dependency (consumer -> middle -> provider) -> still a warning:
+	// the runner records only the direct dependency's steps.
+	if errs := diagnose(t, doc("    dependsOn:\n      - middle\n")); !has(errs, "warning", missing) {
+		t.Errorf("a dependency of a dependency is not recorded for this workflow, got:%s", dump(errs))
+	}
+
+	// The `$workflows.` form naming the step's own workflow -> a warning pointing at the bare stepId.
+	same := docWith("", "      - stepId: first\n        operationId: op1\n      - stepId: second\n        operationId: op2\n        dependsOn:\n          - $workflows.wf.steps.first\n")
+	if errs := diagnose(t, same); !has(errs, "warning", "Use the bare stepId 'first'") {
+		t.Errorf("a $workflows reference to the step's own workflow should point at the bare stepId, got:%s", dump(errs))
 	}
 }
 

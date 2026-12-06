@@ -962,6 +962,45 @@ func (v *Validator) validateCorrelationLocation(step *parser.Step) []ValidationE
 	}}
 }
 
+// checkCrossWorkflowDependencyRuns reports a `$workflows.<wf>.steps.<step>` step dependency that can
+// never be satisfied, because nothing runs workflow <wf> before this step.
+//
+// A step dependency is only a gate: it "does not trigger execution of the referenced steps" (spec
+// §5.8.5.1). The runner records another workflow's step results only for a workflow listed DIRECTLY in
+// the enclosing workflow's `dependsOn` (which does run it first, §5.8.4.1). So without that entry the
+// step always fails at run time with "workflow '<wf>' has not run as a dependency". A dependency of a
+// dependency does not count, and neither does running <wf> as a nested step.
+//
+// The `$workflows.` form naming this same workflow fails the same way, but the fix there is the bare
+// stepId, not a self-dependency (which would be a cycle).
+//
+// A warning rather than an error: the spec does not require the listing itself (it follows from how
+// the runner works), so the document is legal; it just cannot pass when run.
+func checkCrossWorkflowDependencyRuns(step *parser.Step, workflow *parser.Workflow, dep, refWfID, refStepID string) *ValidationError {
+	if workflow == nil {
+		return nil
+	}
+	if refWfID == workflow.WorkflowID {
+		return &ValidationError{
+			Line:     step.LineNumber,
+			Column:   0,
+			Message:  fmt.Sprintf("Step '%s': dependsOn '%s' points at this same workflow, so it will never be satisfied. Use the bare stepId '%s' instead", step.StepID, dep, refStepID),
+			Severity: "warning",
+		}
+	}
+	for _, wfDep := range workflow.DependsOn {
+		if strings.TrimSpace(wfDep) == refWfID {
+			return nil
+		}
+	}
+	return &ValidationError{
+		Line:     step.LineNumber,
+		Column:   0,
+		Message:  fmt.Sprintf("Step '%s': dependsOn '%s' needs workflow '%s' to have run, but '%s' is not in workflow '%s''s dependsOn, so this step will always fail. Add '%s' to the dependsOn of workflow '%s'", step.StepID, dep, refWfID, refWfID, workflow.WorkflowID, refWfID, workflow.WorkflowID),
+		Severity: "warning",
+	}
+}
+
 // containsMediaType reports whether the document declares this wire format for the channel, comparing
 // the way the runtime's registry keys on it so equivalent spellings never read as a disagreement.
 func containsMediaType(declared []string, contentType string) bool {
@@ -1064,6 +1103,8 @@ func (v *Validator) validateDependsOn(step *parser.Step, workflow *parser.Workfl
 					Message:  fmt.Sprintf("Step '%s': dependsOn references unknown step '%s' in workflow '%s'", step.StepID, refStepID, refWfID),
 					Severity: "error",
 				})
+			} else if err := checkCrossWorkflowDependencyRuns(step, workflow, dep, refWfID, refStepID); err != nil {
+				errors = append(errors, *err)
 			}
 		} else if strings.HasPrefix(dep, "$") {
 			// Unrecognized expression form
