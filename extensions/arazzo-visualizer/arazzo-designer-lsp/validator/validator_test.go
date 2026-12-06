@@ -898,28 +898,31 @@ func diagnoseWithDeclaredContentTypes(t *testing.T, content string, declared []s
 const contentTypeBus = "  - name: bus\n    url: ./bus.yaml\n    type: asyncapi\n"
 
 // Neither the step nor the AsyncAPI document says anything: legal, but the JSON fallback is an
-// assumption no document states, so it is surfaced as information rather than a warning.
-func TestMissingContentTypeIsInformational(t *testing.T) {
+// assumption no document states, so it is surfaced as a warning for the author to settle.
+func TestMissingContentTypeWarns(t *testing.T) {
 	step := "      - stepId: emit\n        channelPath: bus#/channels/orders\n        action: send\n        requestBody:\n          payload:\n            id: \"1\"\n"
 
 	errs := diagnoseWithContentType(t, docWith(contentTypeBus, step), "", true)
-	if !has(errs, "information", "serialized as 'application/json'") {
-		t.Errorf("a send with no contentType anywhere should be reported as information, got:%s", dump(errs))
+	if !has(errs, "warning", "not declared in the step or the AsyncAPI document") {
+		t.Errorf("a send with no contentType anywhere should be reported as a warning, got:%s", dump(errs))
 	}
-	if has(errs, "warning", "contentType") {
-		t.Errorf("a legal default must not be reported as a warning, got:%s", dump(errs))
+	if !has(errs, "warning", "serialized as 'application/json'") {
+		t.Errorf("the warning should say which format will be used, got:%s", dump(errs))
+	}
+	if has(errs, "information", "contentType") {
+		t.Errorf("the JSON fallback must not also be reported as information, got:%s", dump(errs))
 	}
 
 	// The AsyncAPI document supplies one -> nothing to say.
 	errs = diagnoseWithContentType(t, docWith(contentTypeBus, step), "text/plain", true)
-	if has(errs, "information", "serialized as 'application/json'") {
-		t.Errorf("a declared content type must silence the fallback notice, got:%s", dump(errs))
+	if has(errs, "warning", "not declared in the step or the AsyncAPI document") {
+		t.Errorf("a declared content type must silence the fallback warning, got:%s", dump(errs))
 	}
 
 	// Channel unreachable -> the check cannot know anything and must stay quiet.
 	errs = diagnoseWithContentType(t, docWith(contentTypeBus, step), "", false)
-	if has(errs, "information", "serialized as 'application/json'") {
-		t.Errorf("an unresolvable channel must not produce a content-type notice, got:%s", dump(errs))
+	if has(errs, "warning", "not declared in the step or the AsyncAPI document") {
+		t.Errorf("an unresolvable channel must not produce a content-type warning, got:%s", dump(errs))
 	}
 }
 
@@ -961,13 +964,13 @@ func TestContentTypeMismatchWarns(t *testing.T) {
 func TestContentTypeChecksOnReceiveSteps(t *testing.T) {
 	step := "      - stepId: await\n        channelPath: bus#/channels/orders\n        action: receive\n        correlationId: $inputs.id\n"
 
-	// Nothing declared -> information, phrased for the decode side.
+	// Nothing declared -> warning, phrased for the decode side.
 	errs := diagnoseWithDeclaredContentTypes(t, docWith(contentTypeBus, step), nil, true, "")
-	if !has(errs, "information", "decoded as 'application/json'") {
-		t.Errorf("a receive on a channel declaring nothing should report the JSON fallback, got:%s", dump(errs))
+	if !has(errs, "warning", "decoded as 'application/json'") {
+		t.Errorf("a receive on a channel declaring nothing should warn about the JSON fallback, got:%s", dump(errs))
 	}
-	if has(errs, "information", "serialized as") {
-		t.Errorf("a receive must not be described as serializing, got:%s", dump(errs))
+	if has(errs, "warning", "serialized as") || has(errs, "warning", "requestBody") {
+		t.Errorf("a receive must not be described as serializing or pointed at a requestBody, got:%s", dump(errs))
 	}
 
 	// Several declared -> warning naming which decoder will be used.
@@ -984,7 +987,7 @@ func TestContentTypeChecksOnReceiveSteps(t *testing.T) {
 
 	// Exactly one declared -> the document answers it; nothing to say.
 	errs = diagnoseWithDeclaredContentTypes(t, docWith(contentTypeBus, step), []string{"text/plain"}, true, "")
-	if has(errs, "warning", "contentType") || has(errs, "information", "decoded as") {
+	if has(errs, "warning", "contentType") || has(errs, "warning", "decoded as") {
 		t.Errorf("one declared format is unambiguous, got:%s", dump(errs))
 	}
 }
@@ -1023,8 +1026,8 @@ func TestAmbiguousChannelContentTypeWarns(t *testing.T) {
 	if !has(errs, "warning", "declares more than one contentType") {
 		t.Errorf("an ambiguous channel should warn when the step declares nothing, got:%s", dump(errs))
 	}
-	if has(errs, "information", "serialized as 'application/json'") {
-		t.Errorf("the document DOES declare formats, so the JSON-fallback notice must not fire, got:%s", dump(errs))
+	if has(errs, "warning", "not declared in the step or the AsyncAPI document") {
+		t.Errorf("the document DOES declare formats, so the JSON-fallback warning must not fire, got:%s", dump(errs))
 	}
 
 	// The step settles it -> silent, whichever of the declared formats it names.

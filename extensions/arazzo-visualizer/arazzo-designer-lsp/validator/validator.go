@@ -815,7 +815,7 @@ func (v *Validator) validateComponentKeys(doc *parser.ArazzoDocument) []Validati
 //
 //  1. Neither declares one. Legal, and the runtime falls back to JSON — but that is an assumption
 //     nothing in either document states, and it is wrong for a channel that really carries text.
-//     Reported as information: the document is correct, it is just silent.
+//     Reported as a warning so the author sees it and states the format explicitly.
 //  2. The document declares MORE THAN ONE. Nothing then says which one this message is, so the runtime
 //     picks the first deterministically. That is a guess, and worth surfacing before it runs.
 //  3. (send only) Both declare one and they disagree. The step wins, so the message goes out in a
@@ -848,15 +848,15 @@ func (v *Validator) validateMessageContentType(step *parser.Step) []ValidationEr
 	if stepContentType == "" {
 		switch {
 		case len(declared) == 0:
-			message := fmt.Sprintf("Step '%s': the AsyncAPI document declares no 'contentType' for this channel — an incoming message that carries none itself will be decoded as 'application/json'", step.StepID)
+			message := fmt.Sprintf("Step '%s': 'contentType' is not declared in the AsyncAPI document, so an incoming message that carries none itself will be decoded as 'application/json'. Declare it on the channel's message in the AsyncAPI document", step.StepID)
 			if sending {
-				message = fmt.Sprintf("Step '%s': no 'contentType' on the requestBody and the AsyncAPI document declares none for this channel — the message will be serialized as 'application/json'", step.StepID)
+				message = fmt.Sprintf("Step '%s': 'contentType' is not declared in the step or the AsyncAPI document, so the message will be serialized as 'application/json'. Set 'contentType' on the requestBody, or declare it on the channel's message in the AsyncAPI document", step.StepID)
 			}
 			return []ValidationError{{
 				Line:     step.LineNumber,
 				Column:   0,
 				Message:  message,
-				Severity: "information",
+				Severity: "warning",
 			}}
 		case len(declared) > 1:
 			message := fmt.Sprintf("Step '%s': the AsyncAPI document declares more than one contentType for this channel (%s) — an incoming message that carries none itself will be decoded as '%s'; declare one format per channel so the decoder is unambiguous", step.StepID, strings.Join(declared, ", "), declared[0])
