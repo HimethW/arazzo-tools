@@ -32,6 +32,7 @@ import {
     addEdge,
     Connection,
     MarkerType,
+    Panel,
 } from '@xyflow/react';
 // @ts-ignore
 import '@xyflow/react/dist/style.css';
@@ -107,6 +108,26 @@ const ThemedControls = styled(Controls)`
     --xy-controls-button-color-hover: var(--vscode-editorWidget-foreground);
     --xy-controls-button-border-color: var(--vscode-editorWidget-border);
     --xy-controls-box-shadow: 0 0 2px 1px var(--vscode-widget-shadow);
+`;
+
+// A small button floating on the canvas, styled like the zoom controls above.
+const CanvasButton = styled.button`
+    padding: 4px 10px;
+    font-family: var(--vscode-font-family);
+    font-size: 12px;
+    color: var(--vscode-editorWidget-foreground);
+    background-color: var(--vscode-editorWidget-background);
+    border: 1px solid var(--vscode-editorWidget-border, rgba(128, 128, 128, 0.35));
+    border-radius: 4px;
+    box-shadow: 0 0 2px 1px var(--vscode-widget-shadow);
+    cursor: pointer;
+    &:hover {
+        background-color: var(--vscode-list-hoverBackground);
+    }
+    &:focus-visible {
+        outline: 1px solid var(--vscode-focusBorder);
+        outline-offset: 1px;
+    }
 `;
 
 const LoaderContainer = styled.div`
@@ -783,6 +804,12 @@ export function WorkflowView(props: WorkflowViewProps) {
         rpcClient?.focusOverviewPanel(fileUri);
     }, [rpcClient, fileUri]);
 
+    const handleViewTraces = useCallback((e: React.MouseEvent) => {
+        // Keep the click off the canvas, whose click handler would close an open side panel
+        e.stopPropagation();
+        rpcClient?.showTraceOutput();
+    }, [rpcClient]);
+
     const toggleOrientation = useCallback(() => {
         setIsVertical(prev => !prev);
     }, []);
@@ -1034,6 +1061,11 @@ export function WorkflowView(props: WorkflowViewProps) {
             >
                 {/* Background dots provided by container CSS to match bi-diagram */}
                 <ThemedControls showInteractive={false} />
+                <Panel position="top-right">
+                    <CanvasButton type="button" title="Open the Arazzo Trace Server output" onClick={handleViewTraces}>
+                        View traces
+                    </CanvasButton>
+                </Panel>
             </ReactFlow>
             <SidePanel
                 isOpen={isPanelOpen}
