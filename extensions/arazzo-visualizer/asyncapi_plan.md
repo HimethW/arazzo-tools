@@ -179,7 +179,9 @@ phase reports a problem:
   AsyncAPI declaration, a reference to an unknown *source description* — which may simply be
   unresolvable from the editor).
 - **information** (added in Phase 10) — nothing is wrong; the runtime will apply a default that
-  neither document states, and the author may want to state it.
+  neither document states, and the author may want to state it. *(The JSON content-type fallback
+  started here and was raised to a **warning** on 2026-12-07 at the team's request, so authors notice
+  it; the in-memory-adapter and correlation-location notes stay information.)*
 
 A check that depends on a fact **outside the Arazzo text** (an operation's `action`, a channel's
 declared content type) must stay **quiet when it cannot resolve that fact** rather than guess — see
@@ -833,8 +835,8 @@ Goal: separate message **shape** (headers/payload the runtime reasons about) fro
 - **Editor diagnostics for the same rule, in BOTH directions** (LSP). A receive chooses a serializer
   too, so it faces the same questions — only the advice differs, since it has no `requestBody` to
   settle anything in. Where **neither** the step nor the AsyncAPI document declares a content type,
-  **information**: the message will be serialized (or decoded) as JSON — legal, but an assumption
-  nothing in either document states. Where the document declares **more than one**, **warning**: which
+  **warning** (information until 2026-12-07): the message will be serialized (or decoded) as JSON —
+  legal, but an assumption nothing in either document states. Where the document declares **more than one**, **warning**: which
   one will be used, plus how to settle it (`contentType` on the step for a send; one format per channel
   for a receive). And on a send whose `contentType` **disagrees** with the document, a warning that the
   step's value overrides the AsyncAPI declaration, so the published message

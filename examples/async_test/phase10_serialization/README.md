@@ -89,7 +89,8 @@ extension and look at the step:
 
 | file | step | what you should see |
 |---|---|---|
-| `02-json-default.arazzo.yaml` | `emit` | **blue/information**: no contentType on the step and none in the document — the message will be serialized as `application/json` |
+| `02-json-default.arazzo.yaml` | `emit` | **yellow/warning**: `contentType` is not declared in the step or the AsyncAPI document — the message will be serialized as `application/json` |
+| `02-json-default.arazzo.yaml` | `take` | **yellow/warning**: `contentType` is not declared in the AsyncAPI document — an incoming message will be decoded as `application/json` (plus the separate unfiltered-receive warning, since it has no `correlationId`) |
 | `09-contenttype-mismatch.arazzo.yaml` | `emitJson` | **yellow/warning**: the step's contentType disagrees with the document's; the step's value overrides the AsyncAPI declaration |
 | `13-ambiguous-channel.arazzo.yaml` | `sendGuessed` | **yellow/warning**: the channel declares more than one contentType; which one will be used, and to set it on the step |
 | `13-ambiguous-channel.arazzo.yaml` | `sendChosen` | **nothing** — the step declared its own contentType, so nothing is ambiguous |
