@@ -21,6 +21,7 @@ passing ones (the failing ones are caught before any HTTP call).
 | `06-cross-workflow-dependson.arazzo.yaml` | cross-workflow step dep `$workflows.<wf>.steps.<s>` after the workflow ran | ✅ **passes** (run `consumer`) |
 | `07-cross-workflow-step-ran.arazzo.yaml` | cross-workflow dep on a **specific** step (`secondProvide`) that actually ran | ✅ **passes** (run `consumer`) |
 | `08-cross-workflow-step-skipped.arazzo.yaml` | cross-workflow dep on a step the dependency workflow **skipped via `goto`** (workflow ran, step didn't) | ❌ **fails on purpose** — `step 'skippedStep' in workflow 'provider' did not complete successfully` |
+| `09-cross-workflow-missing-workflow-dependson.arazzo.yaml` | cross-workflow step dep, but the workflow is **not** in the enclosing workflow's `dependsOn` | ❌ **fails on purpose** — yellow warning in the editor on `consume`, and the run fails with `workflow 'provider' has not run as a dependency` |
 
 ## How to run / verify
 
@@ -33,6 +34,8 @@ Open a file in VS Code with the Arazzo extension and run the workflow (the same 
   doing its job.
 - **`05` also shows the LSP check:** just opening it should put a **red error** on the step
   (`circular dependsOn detected …`) before you even run it.
+- **`09` too:** opening it puts a **yellow warning** on `consume` saying `provider` is missing from
+  `consumer`'s `dependsOn`, and how to fix it.
 
 > ⚠️ If you run these through the VS Code extension, make sure the CLI binary is up to date
 > (`pnpm --dir extensions/arazzo-visualizer/arazzo-designer-extension run build-cli`) — otherwise the
@@ -50,6 +53,10 @@ Open a file in VS Code with the Arazzo extension and run the workflow (the same 
   the **specific step `s`** reached success — not merely that `<wf>` ran. Scenario `07` passes
   because the exact step ran; `08` fails because the step was skipped by a `goto` even though the
   workflow completed. (Unit-tested in `runner.TestCheckStepDependencies`.)
+- **A cross-workflow step dep needs the workflow dependency too:** the step dep never runs the other
+  workflow, and the runner records that workflow's steps only when the enclosing workflow lists it
+  **directly** in its own `dependsOn` (a dependency of a dependency does not count). Scenario `06`
+  has it and passes; `09` does not and is flagged in the editor.
 - **Deferred:** cross-**document** `dependsOn`
   (`$sourceDescriptions.<name>.<wf>.steps.<s>`) is validated but not executed yet, and the AsyncAPI
   "wait for a non-blocking step to complete (with timeout)" behavior lands with the AsyncAPI runtime.

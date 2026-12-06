@@ -196,7 +196,7 @@ the injected-resolver pattern in Phases 9 and 10.
 | workflows | `workflowId` required + unique; at least one step |
 | steps | `stepId` required + unique; exactly one target field; `action` enum + AsyncAPI-only; `timeout` non-negative; `correlationId` only on AsyncAPI receives; non-empty `successCriteria` when present |
 | targeting | `channelPath` / `operationPath` format, unknown source, source-type rules; scoped `operationId` expression form |
-| `dependsOn` | reference forms (3), existence, self-reference, step-level cycles, workflow-level cycles |
+| `dependsOn` | reference forms (3), existence, self-reference, step-level cycles, workflow-level cycles; a `$workflows.<wf>.steps.<s>` step dep whose `<wf>` is not in the enclosing workflow's own `dependsOn` (added 2026-12-07) |
 | components | key charset `[a-zA-Z0-9.\-_]+`; `$components.<section>.<key>` reference resolution |
 | actions | `type` required + enum; `stepId`/`workflowId` mutually exclusive; action `parameters` only with `workflowId`; `in` forbidden on action parameters |
 | expressions | Expression Type Object `type` enum + required/valid `version`; parameter `in` enum |
@@ -498,7 +498,7 @@ and failed does not satisfy the gate; neither does one that was skipped.
 | form | runtime behaviour |
 |---|---|
 | bare `stepId` (same workflow) | full gate — the step must be `StepStatusSuccess` |
-| `$workflows.<wfId>.steps.<stepId>` | the workflow must have run **as a dependency** (its per-step statuses recorded) **and** that specific step must have succeeded |
+| `$workflows.<wfId>.steps.<stepId>` | the workflow must have run **as a dependency** (its per-step statuses recorded) **and** that specific step must have succeeded. Only a workflow listed **directly** in the enclosing workflow's `dependsOn` is recorded, so since 2026-12-07 the LSP reports a **warning** on the step when it is not listed (or when `<wfId>` is the step's own workflow — use the bare `stepId`). The spec does not require the listing itself; it follows from step deps never triggering anything (§5.8.5.1). Example: [phase7/09](../../examples/async_test/phase7/09-cross-workflow-missing-workflow-dependson.arazzo.yaml) |
 | `$sourceDescriptions.<name>.<wfId>.steps.<stepId>` | **form-validated only** — hard error at runtime: *cross-document step dependencies are not yet supported* |
 
 **Rules — every unmet gate is a HARD ERROR, never a wait and never a skip:**
