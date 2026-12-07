@@ -804,6 +804,14 @@ export function WorkflowView(props: WorkflowViewProps) {
         rpcClient?.focusOverviewPanel(fileUri);
     }, [rpcClient, fileUri]);
 
+    // Open another workflow of this file, the same way the Overview does.
+    const handleOpenWorkflow = useCallback((workflowId: string) => {
+        rpcClient?.getVisualizerRpcClient().openView({
+            type: EVENT_TYPE.OPEN_VIEW,
+            location: { view: MACHINE_VIEW.Workflow, documentUri: fileUri, identifier: workflowId },
+        });
+    }, [rpcClient, fileUri]);
+
     const handleViewTraces = useCallback((e: React.MouseEvent) => {
         // Keep the click off the canvas, whose click handler would close an open side panel
         e.stopPropagation();
@@ -1088,7 +1096,7 @@ export function WorkflowView(props: WorkflowViewProps) {
                     </StyledButton>
                 </SidePanelTitleContainer>
                 <SidePanelBody onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-                    <NodePropertiesPanel node={selectedNode} workflow={workflow} definition={arazzoDefinition} traceSpans={traceSpans} forceTab={forcedPanelTab} />
+                    <NodePropertiesPanel node={selectedNode} workflow={workflow} definition={arazzoDefinition} traceSpans={traceSpans} forceTab={forcedPanelTab} onOpenWorkflow={handleOpenWorkflow} />
                 </SidePanelBody>
             </SidePanel>
             <SidePanel

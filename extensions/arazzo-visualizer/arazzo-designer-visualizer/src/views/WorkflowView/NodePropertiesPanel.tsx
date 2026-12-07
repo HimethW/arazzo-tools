@@ -79,6 +79,47 @@ const FieldValue = styled.div`
     border-left: 3px solid var(--vscode-textBlockQuote-border);
 `;
 
+// A button that opens another workflow: an outlined box in the link colour with
+// an arrow on the right, filled in on hover and pressed down on click.
+const FieldValueButton = styled.button`
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    color: var(--vscode-textLink-foreground);
+    font-family: var(--vscode-editor-font-family);
+    font-size: inherit;
+    background: var(--vscode-textBlockQuote-background);
+    padding: 6px 10px;
+    border: 1px solid var(--vscode-textLink-foreground);
+    border-radius: 4px;
+    box-shadow: 0 1px 2px var(--vscode-widget-shadow);
+    cursor: pointer;
+    transition: background-color 0.1s ease;
+    .codicon {
+        flex-shrink: 0;
+        transition: transform 0.1s ease;
+    }
+    &:hover {
+        color: var(--vscode-textLink-activeForeground);
+        background: var(--vscode-list-hoverBackground);
+        text-decoration: underline;
+    }
+    &:hover .codicon {
+        transform: translateX(2px);
+    }
+    &:active {
+        transform: translateY(1px);
+        box-shadow: none;
+    }
+    &:focus-visible {
+        outline: 1px solid var(--vscode-focusBorder);
+        outline-offset: 1px;
+    }
+`;
+
 const ArrayItemContainer = styled.div`
     margin-top: 4px;
     border-radius: 4px;
@@ -236,9 +277,11 @@ interface NodePropertiesPanelProps {
     definition?: ArazzoDefinition | undefined;
     traceSpans?: WebviewTraceEvent[];
     forceTab?: 'properties' | 'logs';
+    /** Open another workflow of this document in the workflow view. */
+    onOpenWorkflow?: (workflowId: string) => void;
 }
 
-export function NodePropertiesPanel({ node, workflow, definition, traceSpans, forceTab }: NodePropertiesPanelProps) {
+export function NodePropertiesPanel({ node, workflow, definition, traceSpans, forceTab, onOpenWorkflow }: NodePropertiesPanelProps) {
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['general']));
     const [expandedArrayItems, setExpandedArrayItems] = useState<Set<string>>(new Set());
     const [activeTab, setActiveTab] = useState<'properties' | 'logs'>('properties');
@@ -526,9 +569,20 @@ export function NodePropertiesPanel({ node, workflow, definition, traceSpans, fo
                     renderSimpleSection(
                         'Depends On',
                         <>
-                            {wf.dependsOn.map((dep, i) => (
-                                <FieldValue key={i} style={{ marginBottom: 4 }}>{String(dep)}</FieldValue>
-                            ))}
+                            {wf.dependsOn.map((dep, i) => {
+                                const depId = String(dep);
+                                // Only a workflow of this document can be opened; a
+                                // `$sourceDescriptions.…` dependency or an unknown id stays plain text.
+                                const canOpen = !!onOpenWorkflow && !!definition?.workflows?.some(w => w.workflowId === depId);
+                                return canOpen ? (
+                                    <FieldValueButton key={i} type="button" title={`Open workflow '${depId}'`} style={{ marginBottom: 4 }} onClick={() => onOpenWorkflow!(depId)}>
+                                        <span>{depId}</span>
+                                        <i className="codicon codicon-arrow-right" aria-hidden="true" />
+                                    </FieldValueButton>
+                                ) : (
+                                    <FieldValue key={i} style={{ marginBottom: 4 }}>{depId}</FieldValue>
+                                );
+                            })}
                         </>,
                         'workflowDependsOn'
                     )}
