@@ -24,7 +24,6 @@ import {
     ReactFlow,
     Background,
     BackgroundVariant,
-    Controls,
     useNodesState,
     useEdgesState,
     Node,
@@ -39,9 +38,9 @@ import '@xyflow/react/dist/style.css';
 import { buildGraphFromWorkflow } from './graphBuilder';
 import { nodeTypes } from '../../components/nodes';
 import { PlannedPathEdge } from '../../components/edges';
-import { SidePanel, SidePanelTitleContainer, SidePanelBody, Button, Codicon, ThemeColors } from "@wso2/ui-toolkit";
-import styled from "@emotion/styled";
+import { SidePanel, SidePanelTitleContainer, SidePanelBody, Codicon, ThemeColors } from "@wso2/ui-toolkit";
 import * as C from '../../constants/nodeConstants';
+import { DataValue, StyledButton, ThemedControls, CanvasButton, LoaderContainer, Spinner, LoaderText } from './WorkflowView.styles';
 import { NodePropertiesPanel } from './NodePropertiesPanel';
 import { WorkflowSelectionScreen } from './WorkflowSelectionScreen';
 import { WorkflowTitleBar } from './WorkflowTitleBar';
@@ -53,112 +52,6 @@ interface WorkflowViewProps {
     fileUri: string;
     workflowId?: string;
 }
-
-const NodeDataContainer = styled.div`
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-`;
-
-const DataSection = styled.div`
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-`;
-
-const DataLabel = styled.div`
-    font-weight: 600;
-    font-size: 13px;
-    color: var(--vscode-foreground);
-    margin-bottom: 4px;
-`;
-
-const DataValue = styled.div`
-    font-size: 12px;
-    color: var(--vscode-descriptionForeground);
-    padding: 8px;
-    background-color: var(--vscode-textBlockQuote-background);
-    border-radius: 4px;
-    font-family: var(--vscode-editor-font-family);
-    white-space: pre-wrap;
-    word-break: break-word;
-`;
-
-const JsonValue = styled.pre`
-    font-size: 12px;
-    color: var(--vscode-descriptionForeground);
-    padding: 8px;
-    background-color: var(--vscode-textBlockQuote-background);
-    border-radius: 4px;
-    font-family: var(--vscode-editor-font-family);
-    white-space: pre-wrap;
-    word-break: break-word;
-    margin: 0;
-    overflow-x: auto;
-`;
-
-const StyledButton = styled(Button)`
-    border-radius: 5px;
-`;
-
-const ThemedControls = styled(Controls)`
-    --xy-controls-button-background-color: var(--vscode-editorWidget-background);
-    --xy-controls-button-background-color-hover: var(--vscode-list-hoverBackground);
-    --xy-controls-button-color: var(--vscode-editorWidget-foreground);
-    --xy-controls-button-color-hover: var(--vscode-editorWidget-foreground);
-    --xy-controls-button-border-color: var(--vscode-editorWidget-border);
-    --xy-controls-box-shadow: 0 0 2px 1px var(--vscode-widget-shadow);
-`;
-
-// A small button floating on the canvas, styled like the zoom controls above.
-const CanvasButton = styled.button`
-    padding: 4px 10px;
-    font-family: var(--vscode-font-family);
-    font-size: 12px;
-    color: var(--vscode-editorWidget-foreground);
-    background-color: var(--vscode-editorWidget-background);
-    border: 1px solid var(--vscode-editorWidget-border, rgba(128, 128, 128, 0.35));
-    border-radius: 4px;
-    box-shadow: 0 0 2px 1px var(--vscode-widget-shadow);
-    cursor: pointer;
-    &:hover {
-        background-color: var(--vscode-list-hoverBackground);
-    }
-    &:focus-visible {
-        outline: 1px solid var(--vscode-focusBorder);
-        outline-offset: 1px;
-    }
-`;
-
-const LoaderContainer = styled.div`
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    height: 100vh;
-    width: 100%;
-    background-color: var(--vscode-editor-background);
-`;
-
-const Spinner = styled.div`
-    width: 50px;
-    height: 50px;
-    border: 4px solid var(--vscode-editor-foreground);
-    border-top-color: transparent;
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
-
-    @keyframes spin {
-        to { transform: rotate(360deg); }
-    }
-`;
-
-const LoaderText = styled.div`
-    margin-top: 20px;
-    color: var(--vscode-editor-foreground);
-    font-family: var(--vscode-font-family);
-    font-size: 14px;
-`;
 
 // ---------------------------------------------------------------------------
 // Path-finding utility (pure, no React dependency)
