@@ -90,7 +90,7 @@ const FieldValueButton = styled.button`
     text-align: left;
     color: var(--vscode-textLink-foreground);
     font-family: var(--vscode-editor-font-family);
-    font-size: inherit;
+    font-size: 12px;
     background: var(--vscode-textBlockQuote-background);
     padding: 6px 10px;
     border: 1px solid var(--vscode-textLink-foreground);
@@ -520,21 +520,37 @@ export function NodePropertiesPanel({ node, workflow, definition, traceSpans, fo
         );
     };
 
-    const renderMarkdownSection = (title: string, fields: Array<{ label: string; value: string }>, sectionId: string) => {
+    // A string value is shown as markdown; anything else (e.g. a button) as it is.
+    const renderMarkdownSection = (title: string, fields: Array<{ label: string; value: React.ReactNode }>, sectionId: string) => {
         return (
             <MinimalSection key={sectionId}>
                 <MinimalSectionHeader>{title}</MinimalSectionHeader>
                 {fields.map(({ label, value }) => (
                     <MinimalField key={label}>
                         <MinimalFieldLabel>{label}</MinimalFieldLabel>
-                        <MarkdownContent>
-                            <ReactMarkdown>{value}</ReactMarkdown>
-                        </MarkdownContent>
+                        {typeof value === 'string' ? (
+                            <MarkdownContent>
+                                <ReactMarkdown>{value}</ReactMarkdown>
+                            </MarkdownContent>
+                        ) : value}
                     </MinimalField>
                 ))}
             </MinimalSection>
         );
     };
+
+    // Only a workflow of this document can be opened; a `$sourceDescriptions.…`
+    // reference or an unknown id cannot.
+    const canOpenWorkflow = (workflowId: string) =>
+        !!onOpenWorkflow && !!definition?.workflows?.some(w => w.workflowId === workflowId);
+
+    // A button that opens the given workflow in the workflow view.
+    const renderWorkflowButton = (workflowId: string, key?: React.Key, style?: React.CSSProperties) => (
+        <FieldValueButton key={key} type="button" title={`Open workflow '${workflowId}'`} style={style} onClick={() => onOpenWorkflow!(workflowId)}>
+            <span>{workflowId}</span>
+            <i className="codicon codicon-arrow-right" aria-hidden="true" />
+        </FieldValueButton>
+    );
 
     // If start node — render workflow details (uses the same styling as other sections)
     if (node.type === 'startNode') {
@@ -571,17 +587,9 @@ export function NodePropertiesPanel({ node, workflow, definition, traceSpans, fo
                         <>
                             {wf.dependsOn.map((dep, i) => {
                                 const depId = String(dep);
-                                // Only a workflow of this document can be opened; a
-                                // `$sourceDescriptions.…` dependency or an unknown id stays plain text.
-                                const canOpen = !!onOpenWorkflow && !!definition?.workflows?.some(w => w.workflowId === depId);
-                                return canOpen ? (
-                                    <FieldValueButton key={i} type="button" title={`Open workflow '${depId}'`} style={{ marginBottom: 4 }} onClick={() => onOpenWorkflow!(depId)}>
-                                        <span>{depId}</span>
-                                        <i className="codicon codicon-arrow-right" aria-hidden="true" />
-                                    </FieldValueButton>
-                                ) : (
-                                    <FieldValue key={i} style={{ marginBottom: 4 }}>{depId}</FieldValue>
-                                );
+                                return canOpenWorkflow(depId)
+                                    ? renderWorkflowButton(depId, i, { marginBottom: 4 })
+                                    : <FieldValue key={i} style={{ marginBottom: 4 }}>{depId}</FieldValue>;
                             })}
                         </>,
                         'workflowDependsOn'
@@ -963,10 +971,17 @@ export function NodePropertiesPanel({ node, workflow, definition, traceSpans, fo
 
     // Operation Details
     if (stepData.operationId || stepData.operationPath || stepData.workflowId) {
-        const fields: Array<{ label: string; value: string }> = [];
+        const fields: Array<{ label: string; value: React.ReactNode }> = [];
         if (stepData.operationId) fields.push({ label: 'Operation ID', value: String(stepData.operationId) });
         if (stepData.operationPath) fields.push({ label: 'Operation Path', value: String(stepData.operationPath) });
-        if (stepData.workflowId) fields.push({ label: 'Workflow ID', value: String(stepData.workflowId) });
+        if (stepData.workflowId) {
+            // A nested workflow of this file is a button that opens it.
+            const nestedId = String(stepData.workflowId);
+            fields.push({
+                label: 'Workflow ID',
+                value: canOpenWorkflow(nestedId) ? renderWorkflowButton(nestedId) : nestedId,
+            });
+        }
         sections.push(renderMarkdownSection('Operation Details', fields, 'operation'));
     }
 
