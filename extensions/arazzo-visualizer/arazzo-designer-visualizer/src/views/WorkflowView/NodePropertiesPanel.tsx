@@ -521,6 +521,17 @@ export function NodePropertiesPanel({ node, workflow, definition, traceSpans, fo
                         )}
                     </SectionContent>
                 </Section>
+                {/* Workflow-level dependsOn: the workflows that run before this one */}
+                {Array.isArray(wf.dependsOn) && wf.dependsOn.length > 0 &&
+                    renderSimpleSection(
+                        'Depends On',
+                        <>
+                            {wf.dependsOn.map((dep, i) => (
+                                <FieldValue key={i} style={{ marginBottom: 4 }}>{String(dep)}</FieldValue>
+                            ))}
+                        </>,
+                        'workflowDependsOn'
+                    )}
                 {wf.inputs && typeof wf.inputs === 'object' && (
                     (() => {
                         let schema = wf.inputs as any;
